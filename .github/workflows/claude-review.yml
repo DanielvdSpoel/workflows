@@ -1,0 +1,72 @@
+# Claude code review on pull requests. Call it from a repo:
+#
+#   on:
+#     pull_request:
+#       types: [opened, synchronize, ready_for_review]
+#   permissions: { contents: read, pull-requests: write, id-token: write }
+#   jobs:
+#     review:
+#       uses: DanielvdSpoel/workflows/.github/workflows/claude-review.yml@main
+#       with:
+#         prompt: |            # optional: the repo's own review instructions
+#           Review this PR ...
+#
+# The Claude token comes from OpenBao secret/ci/shared/CLAUDE_CODE_OAUTH_TOKEN through role
+# `shared`, which only accepts this repo's workflows from main, called by one of
+# Daniël's repos. Pull requests from forks and Dependabot get no usable OIDC token, so
+# they're skipped.
+name: Claude review
+on:
+  workflow_call:
+    inputs:
+      prompt:
+        description: >
+          Review instructions, replacing the default ones. REPO and PR NUMBER are always
+          put in front. Allowed tools: inline comments, `gh pr comment/diff/view`, Read,
+          Grep, Glob. Note: plain `gh pr view` fails (deprecated Projects API); use
+          `gh pr view --json title,body`.
+        type: string
+        default: ""
+      timeout-minutes:
+        type: number
+        default: 20
+
+# A new push supersedes the review of the previous one.
+concurrency:
+  group: claude-review-${{ github.repository }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: DanielvdSpoel/workflows/.github/actions/openbao-secrets@main
+        with:
+          role: shared
+          secrets: |
+            secret/data/ci/shared/CLAUDE_CODE_OAUTH_TOKEN value | CLAUDE_CODE_OAUTH_TOKEN
+
+      - uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        with:
+          claude_code_oauth_token: ${{ env.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            ${{ inputs.prompt || 'Review this pull request independently. Read the diff (`gh pr diff`), the PR description (`gh pr view --json title,body`), any CLAUDE.md files and the code around the change. Look for correctness bugs and regressions, security problems and missing tests, in that order. Only report real, specific problems; skip style nits a linter covers. Post each problem as an inline comment on the line it concerns (mcp__github_inline_comment__create_inline_comment), with the failure scenario and a suggested fix. Finish with one short top-level summary (`gh pr comment`). If nothing needs fixing, say so in one line.' }}
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Read,Grep,Glob"
