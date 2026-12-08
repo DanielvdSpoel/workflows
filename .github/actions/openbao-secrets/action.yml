@@ -1,0 +1,52 @@
+# Fetch secrets from OpenBao in a GitHub Actions job. Joins the tailnet as an ephemeral
+# tag:ci node (OpenBao is tailnet-only), logs in to OpenBao with the job's GitHub OIDC
+# token (auth/github-actions), exports the requested keys as masked env vars and leaves
+# the tailnet again. No credentials are stored in GitHub. The OpenBao side (roles,
+# policies, which repos) is in upcloud-cluster: infrastructure/openbao/README.md,
+# "CI: GitHub Actions".
+#
+# The calling job needs `permissions: id-token: write`.
+name: OpenBao secrets
+description: Fetch secrets from OpenBao over Tailscale with GitHub OIDC
+inputs:
+  secrets:
+    description: >
+      One key per line, hashicorp/vault-action format:
+      `secret/data/<app>/<env>/<KEY> value | ENV_NAME`.
+    required: true
+  role:
+    description: >
+      OpenBao role on auth/github-actions. Defaults to the repository name (its
+      secret/<repo>/ci/* keys). The central workflows use `shared` and `<repo>-release`.
+    default: ""
+  ts-oauth-client-id:
+    description: Client ID of the Tailscale federated identity for GitHub Actions.
+    default: REPLACE_WITH_TS_CLIENT_ID
+  ts-audience:
+    description: Audience of that federated identity.
+    default: REPLACE_WITH_TS_AUDIENCE
+runs:
+  using: composite
+  steps:
+    - name: Join the tailnet (tag:ci, ephemeral)
+      uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+      with:
+        oauth-client-id: ${{ inputs.ts-oauth-client-id }}
+        audience: ${{ inputs.ts-audience }}
+        tags: tag:ci
+
+    - name: Read secrets from OpenBao
+      uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+      with:
+        url: https://bao.danielvdspoel.com
+        method: jwt
+        path: github-actions
+        role: ${{ inputs.role || github.event.repository.name }}
+        jwtGithubAudience: https://bao.danielvdspoel.com
+        exportEnv: true
+        secrets: ${{ inputs.secrets }}
+
+    - name: Leave the tailnet
+      if: always() && runner.os != 'Windows'
+      shell: bash
+      run: sudo tailscale logout || true
