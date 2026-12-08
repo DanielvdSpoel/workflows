@@ -29,7 +29,8 @@ OpenBao and Tailscale only accept `DanielvdSpoel/*` repos, and only repos listed
 
 1. Add the repo to `GITHUB_CI_REPOS` in `upcloud-cluster/infrastructure/openbao/ops/setup.sh`
    and re-run it (as `daniel-admin`).
-2. Add a caller workflow (examples at the top of each workflow file).
+2. Add a caller workflow (example at the top of `claude-review.yml`; pass the repo's own
+   review instructions as `prompt`).
 
 Repo-specific CI keys (e.g. a Sentry token for tests) go in `secret/<repo>/ci/` and are read
 in the repo's own workflow:
