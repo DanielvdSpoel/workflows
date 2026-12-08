@@ -17,7 +17,7 @@ inputs:
   role:
     description: >
       OpenBao role on auth/github-actions. Defaults to the repository name (its
-      secret/<repo>/ci/* keys). The central workflows use `shared` and `<repo>-release`.
+      secret/<repo>/ci/* keys). The central workflows use `shared`.
     default: ""
   ts-oauth-client-id:
     description: Client ID of the Tailscale federated identity for GitHub Actions.
