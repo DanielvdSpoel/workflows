@@ -16,11 +16,15 @@ what from the claims in GitHub's OIDC token. The roles and policies are set up i
 | OpenBao role | Accepts | Reads |
 |---|---|---|
 | `<repo>` | any workflow run in `DanielvdSpoel/<repo>` | `secret/<repo>/ci/*` |
-| `shared` | a workflow from **this repo's `main`**, called by one of the listed repos | `secret/ci/shared/*` (Claude token) |
+| `shared` | a workflow listed in `SHARED_WORKFLOWS` (now only `claude-review.yml`), from **this repo's `main`**, called by one of the listed repos | `secret/ci/shared/*` (Claude token) |
 
 So a branch that edits its caller file or copies a workflow can't get the shared keys:
 OpenBao checks `job_workflow_ref` (which workflow file, at which ref, is actually running). That makes **`main` of this repo trusted**: keep it protected and review
 every change, including Renovate bumps of the actions pinned here.
+
+The role matches exact `job_workflow_ref` values, not a pattern: OpenBao's `*` also matches
+`@` and `/`, so a branch named `x@refs/heads/main` would pass a glob. A new workflow here
+that needs `secret/ci/shared/*` must be added to `SHARED_WORKFLOWS` in `setup.sh` first.
 
 This repo is public so public repos can use it too. Anyone can call these workflows, but
 OpenBao and Tailscale only accept `DanielvdSpoel/*` repos, and only repos listed in
