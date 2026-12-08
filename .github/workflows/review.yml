@@ -1,0 +1,34 @@
+name: Claude PR review
+
+# Reviews PRs to this repo with the version of claude-review.yml on main (the trusted one):
+# OpenBao only hands out the token to workflows from main.
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+  id-token: write
+
+jobs:
+  review:
+    uses: DanielvdSpoel/workflows/.github/workflows/claude-review.yml@main
+    with:
+      prompt: |
+        Review this PR independently. This repo holds shared GitHub Actions workflows and
+        a composite action that fetch secrets from OpenBao for all of Daniël's repos, so
+        anything merged here is trusted with those secrets. Read the diff (`gh pr diff`),
+        the description (`gh pr view --json title,body`) and README.md.
+
+        Look for, in this order:
+        1. Security: secrets leaking (logs, outputs, artifacts, env that outlives its
+           step), script injection (untrusted values put into `run:` blocks through expressions), actions not pinned
+           to a full commit SHA, permissions wider than needed, anything that would let a
+           PR branch or a fork get secrets.
+        2. Correctness: inputs, conditions and expressions that don't do what they say.
+        3. Docs: README and the usage comments must match the workflows.
+
+        Post each concrete problem as an inline comment on the line it concerns, with
+        the failure scenario and a suggested fix. Skip nits. Finish with a short
+        top-level summary (`gh pr comment`). If nothing needs fixing, say so in one line.

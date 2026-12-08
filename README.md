@@ -6,6 +6,7 @@ the logic lives here once.
 | | What |
 |---|---|
 | `.github/workflows/claude-review.yml` | Claude code review on pull requests |
+| `.github/workflows/review.yml` | Claude review of PRs to this repo, using `claude-review.yml` from `main` |
 | `.github/actions/openbao-secrets` | Fetch secrets from OpenBao: joins the tailnet (ephemeral `tag:ci`), logs in with the job's GitHub OIDC token, exports masked env vars, leaves the tailnet |
 
 No secrets are stored in GitHub. Secrets live in OpenBao, and OpenBao decides who gets
