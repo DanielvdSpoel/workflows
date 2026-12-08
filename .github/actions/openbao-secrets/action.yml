@@ -21,10 +21,10 @@ inputs:
     default: ""
   ts-oauth-client-id:
     description: Client ID of the Tailscale federated identity for GitHub Actions.
-    default: REPLACE_WITH_TS_CLIENT_ID
+    default: Tan9f6tnTR11CNTRL-kin5mKoEd711CNTRL
   ts-audience:
     description: Audience of that federated identity.
-    default: REPLACE_WITH_TS_AUDIENCE
+    default: api.tailscale.com/Tan9f6tnTR11CNTRL-kin5mKoEd711CNTRL
 runs:
   using: composite
   steps:
