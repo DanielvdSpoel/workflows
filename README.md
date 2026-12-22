@@ -50,8 +50,11 @@ steps:
   - uses: DanielvdSpoel/workflows/.github/actions/openbao-secrets@main
     with:
       secrets: |
-        secret/data/myrepo/ci/SENTRY_AUTH_TOKEN value | SENTRY_AUTH_TOKEN
+        secret/data/myrepo/ci/SENTRY_AUTH_TOKEN value | SENTRY_AUTH_TOKEN ;
+        secret/data/myrepo/ci/OTHER_KEY value | OTHER_KEY
 ```
+
+Several keys need a `;` between them; a new line alone is not enough.
 
 ## Android releases
 

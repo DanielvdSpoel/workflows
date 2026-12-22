@@ -37,4 +37,4 @@ jobs:
             open && /secret\/data\/.* value \|/ { printf "::error file=%s,line=%d::Put ; behind the key above this one.\n", FILENAME, FNR; bad = 1 }
             { open = /secret\/data\/.* value \|/ && !/;[[:space:]]*$/ }
             END { exit bad }
-          ' .github/workflows/*.yml
+          ' .github/workflows/*.yml .github/actions/*/action.yml README.md
