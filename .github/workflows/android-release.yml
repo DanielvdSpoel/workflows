@@ -175,7 +175,8 @@ jobs:
             secret/data/ci/android-release/SENTRY_AUTH_TOKEN value | SENTRY_AUTH_TOKEN
 
       - name: Upload mapping.txt
-        # sentry-cli reads the SENTRY_ variables itself.
+        # sentry-cli reads the SENTRY_ variables itself. All apps share the token, so it may only go to the server that
+        # made it, whatever address a caller gives. An organization token names that server: sntrys_<base64 JSON>_<secret>.
         env:
           MAPPING_ID: ${{ inputs.mapping-id }}
           SENTRY_URL: ${{ inputs.sentry-url }}
@@ -184,6 +185,19 @@ jobs:
           SENTRY_DISABLE_UPDATE_CHECK: "true"
         run: |
           [ -n "$SENTRY_AUTH_TOKEN" ] || { echo "::error::SENTRY_AUTH_TOKEN is empty in OpenBao."; exit 1; }
+          payload=${SENTRY_AUTH_TOKEN#sntrys_}
+          server=""
+          if [ "$payload" != "$SENTRY_AUTH_TOKEN" ]; then
+            server=$(printf '%s' "${payload%_*}" | base64 --decode 2> /dev/null | jq -r '.url // empty' 2> /dev/null) || server=""
+          fi
+          if [ -z "$server" ]; then
+            echo "::error::SENTRY_AUTH_TOKEN is not an organization token (sntrys_...) that names its server. Value not shown."
+            exit 1
+          fi
+          if [ "${server%/}" != "${SENTRY_URL%/}" ]; then
+            echo "::error::sentry-url is not the server that made SENTRY_AUTH_TOKEN, so nothing was sent."
+            exit 1
+          fi
           ./sentry-cli upload-proguard --require-one --uuid "$MAPPING_ID" unsigned/mapping.txt
 
   sign:

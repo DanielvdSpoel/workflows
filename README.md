@@ -74,7 +74,7 @@ config, so no app code, Gradle plugin or npm package runs where the signing key 
    | Key | Value | For a new app |
    |---|---|---|
    | `PLAY_SERVICE_ACCOUNT_JSON` | key file of the service account that uploads, on one line (`jq -c . key.json`) | give that account access to the app in Play Console, "Release to testing tracks" only |
-   | `SENTRY_AUTH_TOKEN` | a token of the Sentry organization that may upload files | nothing, if its project is in that organization |
+   | `SENTRY_AUTH_TOKEN` | an organization token of Sentry (it starts with `sntrys_`); the workflow sends it only to the server that made it | nothing, if its project is in that organization |
 
 3. **Caller workflow** in the app's repo, `workflow_dispatch` only. One job builds the bundle **unsigned** and uploads
    it as an artifact, with `mapping.txt` next to it if R8 is on; the next job calls `android-release.yml`. The example
