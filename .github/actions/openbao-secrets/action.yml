@@ -11,8 +11,8 @@ description: Fetch secrets from OpenBao over Tailscale with GitHub OIDC
 inputs:
   secrets:
     description: >
-      One key per line, hashicorp/vault-action format:
-      `secret/data/<app>/<env>/<KEY> value | ENV_NAME`.
+      Keys in hashicorp/vault-action format, separated by `;` (a new line alone is not enough):
+      `secret/data/<app>/<env>/<KEY> value | ENV_NAME ;`.
     required: true
   role:
     description: >
