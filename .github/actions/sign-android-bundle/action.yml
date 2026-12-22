@@ -1,0 +1,36 @@
+# Signs an app bundle with the upload key of an app and checks the result (sign.sh). Used by android-release.yml.
+# Expects ANDROID_UPLOAD_KEYSTORE_B64, ANDROID_UPLOAD_KEYSTORE_PASSWORD, ANDROID_UPLOAD_KEY_ALIAS and
+# ANDROID_UPLOAD_KEY_PASSWORD in the environment and empties them for the later steps of the job.
+name: Sign an Android app bundle
+description: Sign an unsigned .aab with the upload key from the environment and verify the signature
+inputs:
+  unsigned:
+    description: Path of the unsigned .aab.
+    required: true
+  signed:
+    description: Path for the signed .aab.
+    required: true
+outputs:
+  certificate-sha256:
+    description: SHA-256 fingerprint of the certificate that signed the bundle (public).
+    value: ${{ steps.sign.outputs.certificate-sha256 }}
+runs:
+  using: composite
+  steps:
+    - name: Sign and verify
+      id: sign
+      shell: bash
+      env:
+        UNSIGNED: ${{ inputs.unsigned }}
+        SIGNED: ${{ inputs.signed }}
+      run: |
+        "$GITHUB_ACTION_PATH/sign.sh" "$UNSIGNED" "$SIGNED" | tee "$RUNNER_TEMP/sign.log"
+        echo "certificate-sha256=$(tail -n 1 "$RUNNER_TEMP/sign.log")" >> "$GITHUB_OUTPUT"
+
+    - name: Forget the keys
+      if: always()
+      shell: bash
+      run: |
+        for name in KEYSTORE_B64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+          echo "ANDROID_UPLOAD_$name=" >> "$GITHUB_ENV"
+        done
