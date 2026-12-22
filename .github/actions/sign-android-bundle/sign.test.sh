@@ -26,17 +26,17 @@ keystore() { # <file> <type> <key password>
   STORE_PASS=$password KEY_PASS=$3 keytool -genkeypair -keystore "$1" -storetype "$2" -storepass:env STORE_PASS \
     -keypass:env KEY_PASS -alias upload -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Throwaway" 2> /dev/null
 }
-# What keytool makes today (one password for both), and the old format with two.
+# What keytool makes today (one password), and the old format with a second one for the key, which isn't supported.
 keystore "$tmp/one.p12" PKCS12 "$password"
 keystore "$tmp/two.jks" JKS "another password"
 
 fail() { echo "FAIL ($scenario): $1"; cat "$tmp/log"; exit 1; }
-sign() { # <keystore> <store password> <alias> <key password>
+sign() { # <keystore> <password> <alias>
   rm -f "$tmp/signed.aab"
   local b64=""
   if [ -n "${STORE_B64_RAW:-}" ]; then b64=$(cat "$1"); elif [ -n "$1" ]; then b64=$(base64 -w0 "$1"); fi
-  ANDROID_UPLOAD_KEYSTORE_B64=$b64 ANDROID_UPLOAD_KEYSTORE_PASSWORD=$2 ANDROID_UPLOAD_KEY_ALIAS=$3 \
-    ANDROID_UPLOAD_KEY_PASSWORD=$4 "$script" "${input:-$bundle}" "$tmp/signed.aab" > "$tmp/log" 2>&1
+  ANDROID_UPLOAD_KEYSTORE_B64=$b64 ANDROID_UPLOAD_KEYSTORE_PASSWORD=$2 \
+    "$script" "${input:-$bundle}" "$tmp/signed.aab" "$3" > "$tmp/log" 2>&1
 }
 clean() {
   [ -z "$(ls -A "$RUNNER_TEMP")" ] || fail "left something behind: $(ls -AR "$RUNNER_TEMP")"
@@ -61,25 +61,24 @@ refuses() { # <message> <sign arguments>
   clean
 }
 
-scenario="one password"
-signs "$tmp/one.p12" "$password" upload "$password"
-scenario="two passwords"
-signs "$tmp/two.jks" "$password" upload "another password"
+scenario="signs"
+signs "$tmp/one.p12" "$password" upload
 
 scenario="already signed"
 cp "$tmp/signed.aab" "$tmp/signed-before.aab"
-input=$tmp/signed-before.aab refuses "already signed" "$tmp/one.p12" "$password" upload "$password"
+input=$tmp/signed-before.aab refuses "already signed" "$tmp/one.p12" "$password" upload
 
 scenario="a key is missing"
-refuses "ANDROID_UPLOAD_KEYSTORE_B64 is empty" "" "$password" upload "$password"
-refuses "ANDROID_UPLOAD_KEY_PASSWORD is empty" "$tmp/one.p12" "$password" upload ""
+refuses "ANDROID_UPLOAD_KEYSTORE_B64 is empty" "" "$password" upload
+refuses "ANDROID_UPLOAD_KEYSTORE_PASSWORD is empty" "$tmp/one.p12" "" upload
 scenario="wrong password, alias or keystore"
-refuses "Can't open the upload key" "$tmp/one.p12" "wrong" upload "wrong"
-refuses "Can't open the upload key" "$tmp/one.p12" "$password" other "$password"
+refuses "Can't open the upload key" "$tmp/one.p12" "wrong" upload
+refuses "Can't open the upload key" "$tmp/one.p12" "$password" other
 printf 'not base64!' > "$tmp/not-a-key"
-refuses "Can't open the upload key" "$tmp/not-a-key" "$password" upload "$password"
-STORE_B64_RAW=yes refuses "is not base64" "$tmp/not-a-key" "$password" upload "$password"
-refuses "jarsigner could not sign" "$tmp/two.jks" "$password" upload "wrong"
+refuses "Can't open the upload key" "$tmp/not-a-key" "$password" upload
+STORE_B64_RAW=yes refuses "is not base64" "$tmp/not-a-key" "$password" upload
+scenario="a key with a password of its own"
+refuses "jarsigner could not sign" "$tmp/two.jks" "$password" upload
 
 scenario="a changed bundle is noticed"
 python3 - "$bundle" "$tmp/changed.aab" <<'PY'
@@ -88,7 +87,7 @@ with zipfile.ZipFile(sys.argv[1]) as a, zipfile.ZipFile(sys.argv[2], "w") as b:
     for i, name in enumerate(a.namelist()):
         b.writestr(name, b"other" if i == 0 else a.read(name))
 PY
-sign "$tmp/one.p12" "$password" upload "$password"
+sign "$tmp/one.p12" "$password" upload
 if python3 "$here/same_bundle.py" "$tmp/changed.aab" "$tmp/signed.aab" > "$tmp/log" 2>&1; then fail "same_bundle.py missed it"; fi
 
 echo "sign.sh: all scenarios passed."

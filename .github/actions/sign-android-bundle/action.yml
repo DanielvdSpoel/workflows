@@ -1,6 +1,6 @@
 # Signs an app bundle with the upload key of an app and checks the result (sign.sh). Used by android-release.yml.
-# Expects ANDROID_UPLOAD_KEYSTORE_B64, ANDROID_UPLOAD_KEYSTORE_PASSWORD, ANDROID_UPLOAD_KEY_ALIAS and
-# ANDROID_UPLOAD_KEY_PASSWORD in the environment and empties them for the later steps of the job.
+# Expects ANDROID_UPLOAD_KEYSTORE_B64 and ANDROID_UPLOAD_KEYSTORE_PASSWORD in the environment and empties them for the
+# later steps of the job.
 name: Sign an Android app bundle
 description: Sign an unsigned .aab with the upload key from the environment and verify the signature
 inputs:
@@ -9,6 +9,9 @@ inputs:
     required: true
   signed:
     description: Path for the signed .aab.
+    required: true
+  key-alias:
+    description: Alias of the upload key in the keystore.
     required: true
 outputs:
   certificate-sha256:
@@ -23,14 +26,14 @@ runs:
       env:
         UNSIGNED: ${{ inputs.unsigned }}
         SIGNED: ${{ inputs.signed }}
+        KEY_ALIAS: ${{ inputs.key-alias }}
       run: |
-        "$GITHUB_ACTION_PATH/sign.sh" "$UNSIGNED" "$SIGNED" | tee "$RUNNER_TEMP/sign.log"
+        "$GITHUB_ACTION_PATH/sign.sh" "$UNSIGNED" "$SIGNED" "$KEY_ALIAS" | tee "$RUNNER_TEMP/sign.log"
         echo "certificate-sha256=$(tail -n 1 "$RUNNER_TEMP/sign.log")" >> "$GITHUB_OUTPUT"
 
     - name: Forget the keys
       if: always()
       shell: bash
       run: |
-        for name in KEYSTORE_B64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
-          echo "ANDROID_UPLOAD_$name=" >> "$GITHUB_ENV"
-        done
+        echo "ANDROID_UPLOAD_KEYSTORE_B64=" >> "$GITHUB_ENV"
+        echo "ANDROID_UPLOAD_KEYSTORE_PASSWORD=" >> "$GITHUB_ENV"

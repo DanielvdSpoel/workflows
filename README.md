@@ -20,7 +20,7 @@ what from the claims in GitHub's OIDC token. The roles and policies are set up i
 |---|---|---|
 | `<repo>` | any workflow run in `DanielvdSpoel/<repo>` | `secret/<repo>/ci/*` |
 | `shared` | a workflow listed in `SHARED_WORKFLOWS` (now only `claude-review.yml`), from **this repo's `main`**, called by one of the listed repos | `secret/ci/shared/*` (Claude token) |
-| `<repo>-release` | only `android-release.yml` from **this repo's `main`**, called by `<repo>` from its own `main`, started by hand (`workflow_dispatch`) | `secret/<repo>/release/*` (upload key, Play and Sentry upload) |
+| `<repo>-release` | only `android-release.yml` from **this repo's `main`**, called by `<repo>` from its own `main`, started by hand (`workflow_dispatch`) | `secret/<repo>/release/*` (the app's upload key), `secret/ci/android-release/*` (Play and Sentry upload, the same for all apps) |
 
 So a branch that edits its caller file or copies a workflow can't get the shared or release keys:
 OpenBao checks `job_workflow_ref` (which workflow file, at which ref, is actually running). That makes **`main` of this repo trusted**: keep it protected and review
@@ -59,16 +59,22 @@ steps:
 config, so no app code, Gradle plugin or npm package runs where the signing key can be read. To add an app:
 
 1. **OpenBao role**: have `<repo>-release` made in `upcloud-cluster` (`setup.sh`, see the table above).
-2. **Keys**, in the vault UI under the repo, folder `release`. Not `prod`: the app's pods can read that.
+2. **The app's upload key**, in the vault UI under the repo, folder `release`. Not `prod`: the app's pods can read that.
 
-   | Key | Value | Read by |
+   | Key | Value |
+   |---|---|
+   | `ANDROID_UPLOAD_KEYSTORE_B64` | `base64 -w0 upload.jks` |
+   | `ANDROID_UPLOAD_KEYSTORE_PASSWORD` | the password of the keystore |
+
+   The keystore must be PKCS12, which is what `keytool` makes: it has one password for the keystore and the key. The
+   alias isn't secret, so it is an input (`key-alias`, `upload` by default).
+
+   Two more keys are the same for all apps, so they exist once, in `secret/ci/android-release/`:
+
+   | Key | Value | For a new app |
    |---|---|---|
-   | `ANDROID_UPLOAD_KEYSTORE_B64` | `base64 -w0 upload.jks` | sign |
-   | `ANDROID_UPLOAD_KEYSTORE_PASSWORD` | password of the keystore | sign |
-   | `ANDROID_UPLOAD_KEY_ALIAS` | alias of the key | sign |
-   | `ANDROID_UPLOAD_KEY_PASSWORD` | password of the key; the same one for a PKCS12 keystore, which is what `keytool` makes | sign |
-   | `PLAY_SERVICE_ACCOUNT_JSON` | key file of a service account that may release to testing tracks, on one line (`jq -c . key.json`) | Google Play, only with `play-track` |
-   | `SENTRY_AUTH_TOKEN` | token that may upload to the Sentry project | mapping file, only with `mapping-id` |
+   | `PLAY_SERVICE_ACCOUNT_JSON` | key file of the service account that uploads, on one line (`jq -c . key.json`) | give that account access to the app in Play Console, "Release to testing tracks" only |
+   | `SENTRY_AUTH_TOKEN` | a token of the Sentry organization that may upload files | nothing, if its project is in that organization |
 
 3. **Caller workflow** in the app's repo, `workflow_dispatch` only. One job builds the bundle **unsigned** and uploads
    it as an artifact, with `mapping.txt` next to it if R8 is on; the next job calls `android-release.yml`. The example

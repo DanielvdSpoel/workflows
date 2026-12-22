@@ -20,9 +20,9 @@
 #         package-name: nl.example.app               # this and the rest: only for the uploads
 #         play-track: internal
 #
-# Keys come from OpenBao secret/<repo>/release/* through role <repo>-release, which accepts only this file on main,
-# called by that repo from its own main and started by hand. Each job reads only the keys it needs. See README.md,
-# "Android releases".
+# Keys come from OpenBao through role <repo>-release, which accepts only this file on main, called by that repo from its
+# own main and started by hand. The app's upload key is in secret/<repo>/release, the Play and Sentry keys that all apps
+# share are in secret/ci/android-release. Each job reads only the keys it needs. See README.md, "Android releases".
 #
 # Order: mapping file, then signature, then Google Play. So a signed bundle never exists while its mapping file is
 # missing at Sentry. After a failure "Re-run failed jobs" goes on with the same build.
@@ -34,6 +34,10 @@ on:
         description: Artifact of this run with exactly one unsigned .aab and, if R8 is on, its mapping.txt.
         type: string
         required: true
+      key-alias:
+        description: Alias of the upload key in the app's keystore.
+        type: string
+        default: upload
       package-name:
         description: Application ID. Needed with play-track.
         type: string
@@ -88,6 +92,7 @@ jobs:
 
       - name: Inputs
         env:
+          KEY_ALIAS: ${{ inputs.key-alias }}
           PACKAGE_NAME: ${{ inputs.package-name }}
           PLAY_TRACK: ${{ inputs.play-track }}
           PLAY_STATUS: ${{ inputs.play-status }}
@@ -98,6 +103,7 @@ jobs:
         run: |
           problems=0
           problem() { echo "::error::$1"; problems=1; }
+          [[ "$KEY_ALIAS" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ ]] || problem "key-alias is empty or has unusual characters."
           if [ -n "$PLAY_TRACK" ]; then
             [ "$PLAY_TRACK" = internal ] || problem "play-track can only be internal or empty."
             [[ "$PLAY_STATUS" =~ ^(completed|draft)$ ]] || problem "play-status must be completed or draft."
@@ -166,7 +172,7 @@ jobs:
         with:
           role: ${{ github.event.repository.name }}-release
           secrets: |
-            secret/data/${{ github.event.repository.name }}/release/SENTRY_AUTH_TOKEN value | SENTRY_AUTH_TOKEN
+            secret/data/ci/android-release/SENTRY_AUTH_TOKEN value | SENTRY_AUTH_TOKEN
 
       - name: Upload mapping.txt
         # sentry-cli reads the SENTRY_ variables itself.
@@ -215,14 +221,13 @@ jobs:
           secrets: |
             secret/data/${{ github.event.repository.name }}/release/ANDROID_UPLOAD_KEYSTORE_B64 value | ANDROID_UPLOAD_KEYSTORE_B64
             secret/data/${{ github.event.repository.name }}/release/ANDROID_UPLOAD_KEYSTORE_PASSWORD value | ANDROID_UPLOAD_KEYSTORE_PASSWORD
-            secret/data/${{ github.event.repository.name }}/release/ANDROID_UPLOAD_KEY_ALIAS value | ANDROID_UPLOAD_KEY_ALIAS
-            secret/data/${{ github.event.repository.name }}/release/ANDROID_UPLOAD_KEY_PASSWORD value | ANDROID_UPLOAD_KEY_PASSWORD
 
       - id: sign
         uses: DanielvdSpoel/workflows/.github/actions/sign-android-bundle@main
         with:
           unsigned: unsigned/${{ needs.check.outputs.bundle }}
           signed: signed/${{ needs.check.outputs.bundle }}
+          key-alias: ${{ inputs.key-alias }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -250,7 +255,7 @@ jobs:
         with:
           role: ${{ github.event.repository.name }}-release
           secrets: |
-            secret/data/${{ github.event.repository.name }}/release/PLAY_SERVICE_ACCOUNT_JSON value | PLAY_SERVICE_ACCOUNT_JSON
+            secret/data/ci/android-release/PLAY_SERVICE_ACCOUNT_JSON value | PLAY_SERVICE_ACCOUNT_JSON
 
       # It works inside one "edit": when a step fails, nothing has changed at Google.
       - uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
