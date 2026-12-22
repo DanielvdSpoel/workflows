@@ -21,3 +21,20 @@ jobs:
           distribution: temurin
           java-version: "21"
       - run: .github/actions/sign-android-bundle/sign.test.sh
+
+  secret-lists:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # vault-action takes two keys without `;` between them for one broken key, and only says so in a real run.
+      - name: Keys below each other are separated by ;
+        run: |
+          awk '
+            FNR == 1 { open = 0 }
+            open && /secret\/data\/.* value \|/ { printf "::error file=%s,line=%d::Put ; behind the key above this one.\n", FILENAME, FNR; bad = 1 }
+            { open = /secret\/data\/.* value \|/ && !/;[[:space:]]*$/ }
+            END { exit bad }
+          ' .github/workflows/*.yml

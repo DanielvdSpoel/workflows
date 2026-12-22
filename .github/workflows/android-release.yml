@@ -233,7 +233,7 @@ jobs:
         with:
           role: ${{ github.event.repository.name }}-release
           secrets: |
-            secret/data/${{ github.event.repository.name }}/release/ANDROID_UPLOAD_KEYSTORE_B64 value | ANDROID_UPLOAD_KEYSTORE_B64
+            secret/data/${{ github.event.repository.name }}/release/ANDROID_UPLOAD_KEYSTORE_B64 value | ANDROID_UPLOAD_KEYSTORE_B64 ;
             secret/data/${{ github.event.repository.name }}/release/ANDROID_UPLOAD_KEYSTORE_PASSWORD value | ANDROID_UPLOAD_KEYSTORE_PASSWORD
 
       - id: sign
